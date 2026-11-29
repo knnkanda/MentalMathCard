@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>四則演算カードゲーム（ソロ練習版）</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font-family:"Hiragino Sans","Yu Gothic",system-ui,sans-serif;color:#fff;background:linear-gradient(135deg,#6b3fd4,#b84fc0,#ff7ab6,#7a4be0);background-size:400% 400%;animation:drift 14s ease infinite;padding:16px}
+@keyframes drift{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+.wrap{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.glass{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);border-radius:18px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 8px 30px rgba(40,0,80,.25);padding:14px}
+h1{font-size:20px;margin:0;text-align:center}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center}
+button{font:inherit;color:#4b22b0;background:#fff;border:0;border-radius:12px;padding:10px 14px;font-weight:700;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.15);min-width:44px}
+button:active{transform:translateY(2px);box-shadow:none}
+.stagebtn.on{background:#ffd6ec;color:#7a1f5c}
+.ghost{background:rgba(255,255,255,.22);color:#fff}
+.target{text-align:center}
+.target .label{font-size:14px;opacity:.9}
+.target .num{font-size:64px;font-weight:800;line-height:1.1;text-shadow:0 4px 16px rgba(0,0,0,.25)}
+.timer{display:flex;flex-direction:column;align-items:center;gap:4px}
+.timer .secs{font-size:14px;opacity:.9}
+.stats{display:flex;justify-content:space-around;font-size:14px;text-align:center}
+.stats b{font-size:18px}
+.exprRow{display:flex;align-items:center;gap:10px}
+#expr{flex:1;min-height:52px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;font-size:24px;font-weight:700}
+.chip{background:#fff;color:#4b22b0;border-radius:10px;padding:6px 12px;min-width:40px;text-align:center}
+.chip.op{background:rgba(255,255,255,.3);color:#fff}
+.empty{opacity:.7;font-size:14px}
+.judge{background:linear-gradient(180deg,#ffe066,#ffb020);color:#5a3500;font-size:26px;padding:10px 20px;min-width:72px}
+#msg{min-height:22px;margin-top:8px;text-align:center;font-size:15px;font-weight:700}
+#hand{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;min-height:100px;align-items:center}
+.card{flex:0 0 auto;width:60px;height:84px;padding:0;border-radius:12px;background-color:#fff;background-image:linear-gradient(180deg,#fff,#f3e8ff);color:#5a2fc2;font-size:24px;font-weight:800;box-shadow:0 6px 14px rgba(40,0,80,.3);display:flex;align-items:center;justify-content:center}
+.card:hover{transform:translateY(-4px)}
+.op-btn{width:70px;height:58px;font-size:28px;padding:0;border-radius:16px}
+.shake{animation:shake .4s}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+#overlay{position:fixed;inset:0;background:rgba(30,0,60,.55);display:none;align-items:center;justify-content:center;padding:20px;z-index:50}
+#overlay.show{display:flex}
+.help{font-size:14px;line-height:1.7}
+.help dt{font-weight:800;margin-top:6px}
+.help dd{margin:0 0 4px 0;opacity:.95}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:100}
+.card{transition:background-image .4s,color .4s}
+.op-btn{transition:background-color .4s,color .4s}
+.card.hint{background-image:linear-gradient(180deg,#ffd6a8,#ff9f5a);color:#7a2a00;box-shadow:0 0 0 3px #ffe066,0 6px 14px rgba(40,0,80,.3)}
+.op-btn.hint{background-color:#ff5a7a;color:#fff}
+#pop{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);font-size:76px;font-weight:900;opacity:0;pointer-events:none;z-index:120;text-align:center;line-height:1.1;text-shadow:0 6px 22px rgba(0,0,0,.4);white-space:nowrap}
+#pop small{display:block;font-size:26px;font-weight:700}
+#pop.show{animation:popin 1.2s ease forwards}
+#pop.ok{color:#ffe066}
+#pop.ng{color:#cfeeff;text-shadow:0 0 14px #3b8fff,0 6px 22px rgba(0,0,60,.5)}
+@keyframes popin{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}35%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.05)}}
+#pale{position:fixed;inset:0;background:rgba(150,210,255,.6);pointer-events:none;z-index:90;opacity:0}
+#pale.show{animation:pale .9s ease forwards}
+@keyframes pale{0%{opacity:0}15%{opacity:1}100%{opacity:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>四則演算カードゲーム（ソロ練習）</h1>
+
+  <div class="glass row" id="stageBar">
+    <span>ステージ</span>
+    <button class="stagebtn" data-stage="1">1（〜20）</button>
+    <button class="stagebtn" data-stage="2">2（〜50）</button>
+    <button class="stagebtn" data-stage="3">3（〜100）</button>
+    <button class="ghost" id="restart">やり直し</button>
+  </div>
+
+  <div class="glass row" style="justify-content:space-around">
+    <div class="target">
+      <div class="label">ターゲット</div>
+      <div class="num" id="target">-</div>
+    </div>
+    <div class="timer">
+      <svg id="ring" viewBox="0 0 120 120" width="120" height="120">
+        <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="10"/>
+        <circle id="arc" cx="60" cy="60" r="52" fill="none" stroke="#ffe066" stroke-width="10" stroke-linecap="round" transform="rotate(-90 60 60)" stroke-dasharray="326.73" stroke-dashoffset="0"/>
+        <line id="needle" x1="60" y1="60" x2="60" y2="18" stroke="#fff" stroke-width="4" stroke-linecap="round" transform="rotate(0 60 60)"/>
+        <circle cx="60" cy="60" r="5" fill="#fff"/>
+      </svg>
+      <div class="secs">残り <b id="secs">60</b> 秒</div>
+    </div>
+  </div>
+
+  <div class="glass stats">
+    <div>ステージの経過<br><b id="time">0.0</b> 秒</div>
+    <div>正解<br><b id="correct">0</b></div>
+    <div>パス<br><b id="passes">0</b></div>
+    <div>残り手札<br><b id="left">10</b></div>
+  </div>
+
+  <div class="glass">
+    <div class="exprRow">
+      <div id="expr"></div>
+      <button class="judge" id="judge">=</button>
+    </div>
+    <div id="msg"></div>
+  </div>
+
+  <div class="glass"><div id="hand"></div></div>
+
+  <div class="glass row" id="opsBar"></div>
+
+  <div class="row">
+    <button class="ghost" id="undo">一つ戻す</button>
+    <button class="ghost" id="clear">C（全消去）</button>
+    <button class="ghost" id="pass">パス</button>
+  </div>
+
+  <div class="glass help">
+    <dl>
+      <dt>ターゲット</dt><dd>作る目標の数字です。</dd>
+      <dt>手札</dt><dd>手元にある10枚のカードです。使うとこの欄から消えます。</dd>
+      <dt>演算子</dt><dd>ステージ1は + − × ÷ をすべて使えます。ステージ2では − が消え、ステージ3では + も消えて × ÷ だけになります。</dd>
+      <dt>計算順位</dt><dd>× と ÷ を先に計算し、+ と − は後に計算します。例: 3 + 4 × 2 = 11</dd>
+      <dt>割り切れる</dt><dd>割り算の結果が整数になることです。例: 7 ÷ 2 は割り切れないので使えません。</dd>
+      <dt>制限時間</dt><dd>1問は60秒です。時間切れのときは正解例を表示し、パスと同じ扱いで次のターゲットに進みます。</dd>
+    </dl>
+  </div>
+</div>
+
+<div id="pop"></div>
+<div id="pale"></div>
+<canvas id="fx"></canvas>
+
+<div id="overlay">
+  <div class="glass" style="text-align:center;max-width:320px;width:100%">
+    <h2 id="ovTitle" style="margin:0 0 8px"></h2>
+    <p id="ovText" style="margin:0 0 14px"></p>
+    <button id="ovNext">次のステージへ</button>
+  </div>
+</div>
+
+<script>
+const RANGES = {1:20, 2:50, 3:100};
+const STAGE_OPS = {1:['+','-','*','/'], 2:['+','*','/'], 3:['*','/']};
+const SYM = {'+':'+','-':'−','*':'×','/':'÷'};
+const LIMIT = 60;
+const CIRC = 2*Math.PI*52;
+const $ = id => document.getElementById(id);
+
+let stage = 1, hand = [], expr = [], target = 0, passes = 0, correct = 0;
+let startTs = 0, problemTs = 0, timer = null, finished = false;
+let revealing = false, revealSeq = 0, solItems = [];
+
+function shuffle(a){
+  for(let i=a.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
+
+// items: カード(オブジェクト)と演算子(文字列)が交互に並んだ配列
+function evaluate(items){
+  if(items.length===0) return {ok:false,msg:'式が空です'};
+  if(items.length%2===0) return {ok:false,msg:'式が途中です'};
+  const nums=[], ops=[];
+  for(let i=0;i<items.length;i++){
+    if(i%2===0) nums.push(items[i].v); else ops.push(items[i]);
+  }
+  const vs=[nums[0]], os=[];
+  for(let i=0;i<ops.length;i++){
+    const op=ops[i], n=nums[i+1];
+    if(op==='*'){
+      vs[vs.length-1]*=n;
+    } else if(op==='/'){
+      if(n===0 || vs[vs.length-1]%n!==0) return {ok:false,msg:'割り切れない割り算があります'};
+      vs[vs.length-1]/=n;
+    } else {
+      os.push(op); vs.push(n);
+    }
+  }
+  let r=vs[0];
+  for(let i=0;i<os.length;i++){
+    r = os[i]==='+' ? r+vs[i+1] : r-vs[i+1];
+    if(r<0) return {ok:false,msg:'途中で負の数になります'};
+  }
+  return {ok:true,value:r};
+}
+
+// 手札の中から1〜3枚を、そのステージで使える演算子でつなぎ、結果をターゲットにする（必ず解ける）
+function makeTarget(){
+  const max=RANGES[stage], ops=STAGE_OPS[stage];
+  for(let t=0;t<300;t++){
+    const maxK=Math.min(3,hand.length);
+    const k=hand.length>=2 ? 2+Math.floor(Math.random()*(maxK-1)) : 1;
+    const picks=shuffle(hand.slice()).slice(0,k);
+    const items=[];
+    picks.forEach((c,i)=>{
+      if(i>0) items.push(ops[Math.floor(Math.random()*ops.length)]);
+      items.push(c);
+    });
+    const r=evaluate(items);
+    if(r.ok && r.value>=1 && r.value<=max && !hand.some(c=>c.v===r.value)){
+      solItems=items;
+      return r.value;
+    }
+  }
+  for(let i=0;i<hand.length;i++) for(let j=0;j<hand.length;j++){
+    if(i===j) continue;
+    for(const op of ops){
+      const items=[hand[i],op,hand[j]];
+      const r=evaluate(items);
+      if(r.ok && r.value>=1 && r.value<=max && !hand.some(c=>c.v===r.value)){
+        solItems=items;
+        return r.value;
+      }
+    }
+  }
+  solItems=[hand[0]];
+  return hand[0].v;
+}
+
+function solText(items){
+  const body=items.map(x=> typeof x==='string' ? SYM[x] : x.v).join(' ');
+  return body+' = '+evaluate(items).value;
+}
+
+function blocked(){ return finished || revealing; }
+
+function pop(text,sub,kind){
+  const p=$('pop');
+  p.innerHTML=text+(sub?'<small>'+sub+'</small>':'');
+  p.className='';
+  void p.offsetWidth;
+  p.className='show '+kind;
+}
+
+function wrongFx(){
+  pop('ハズレ','Fault','ng');
+  const p=$('pale');
+  p.classList.remove('show');
+  void p.offsetWidth;
+  p.classList.add('show');
+}
+
+function setMsg(t,isErr){
+  const m=$('msg');
+  m.textContent=t;
+  m.style.color=isErr?'#ffe066':'#fff';
+}
+
+function shakeMsg(){
+  const m=$('msg');
+  m.classList.remove('shake');
+  void m.offsetWidth;
+  m.classList.add('shake');
+}
+
+function returnCards(){
+  expr.forEach(x=>{ if(typeof x!=='string') hand.push(x); });
+  hand.sort((a,b)=>a.pos-b.pos);
+  expr=[];
+}
+
+function resetProblem(){
+  problemTs=Date.now();
+}
+
+function tick(){
+  if(finished || revealing) return;
+  const now=Date.now();
+  $('time').textContent=((now-startTs)/1000).toFixed(1);
+  const rem=Math.max(0, LIMIT-(now-problemTs)/1000);
+  $('secs').textContent=Math.ceil(rem);
+  $('arc').setAttribute('stroke-dashoffset', (CIRC*(1-rem/LIMIT)).toFixed(2));
+  $('arc').setAttribute('stroke', rem<=10 ? '#ff5a7a' : '#ffe066');
+  $('needle').setAttribute('transform', 'rotate('+(-360*(1-rem/LIMIT)).toFixed(2)+' 60 60)');
+  const solPos=new Set(solItems.filter(x=>typeof x!=='string').map(x=>x.pos));
+  const solOps=new Set(solItems.filter(x=>typeof x==='string'));
+  document.querySelectorAll('#hand .card').forEach(b=>b.classList.toggle('hint', rem<=30 && solPos.has(+b.dataset.pos)));
+  document.querySelectorAll('#opsBar .op-btn').forEach(b=>b.classList.toggle('hint', rem<=10 && solOps.has(b.dataset.op)));
+  if(rem<=0) timeUp();
+}
+
+function timeUp(){
+  revealing=true;
+  const seq=++revealSeq;
+  returnCards();
+  passes++;
+  setMsg('時間切れです。正解例は『'+solText(solItems)+'』でした', true);
+  shakeMsg();
+  render();
+  setTimeout(()=>{
+    if(seq!==revealSeq || finished) return;
+    revealing=false;
+    target=makeTarget();
+    resetProblem();
+    setMsg('次のターゲットです');
+    render();
+  }, 5000);
+}
+
+function render(){
+  $('target').textContent=target;
+  $('correct').textContent=correct;
+  $('passes').textContent=passes;
+  $('left').textContent=hand.length;
+
+  $('expr').innerHTML = expr.length
+    ? expr.map(x => typeof x==='string'
+        ? `<span class="chip op">${SYM[x]}</span>`
+        : `<span class="chip">${x.v}</span>`).join('')
+    : '<span class="empty">カードと演算子を選んでください</span>';
+
+  const h=$('hand');
+  h.innerHTML='';
+  hand.forEach(c=>{
+    const b=document.createElement('button');
+    b.className='card';
+    b.dataset.pos=c.pos;
+    b.textContent=c.v;
+    b.onclick=()=>addCard(c.pos);
+    h.appendChild(b);
+  });
+
+  document.querySelectorAll('.stagebtn').forEach(b=>
+    b.classList.toggle('on', +b.dataset.stage===stage));
+}
+
+function renderOps(){
+  const bar=$('opsBar');
+  bar.innerHTML='';
+  STAGE_OPS[stage].forEach(op=>{
+    const b=document.createElement('button');
+    b.className='op-btn';
+    b.dataset.op=op;
+    b.textContent=SYM[op];
+    b.onclick=()=>addOp(op);
+    bar.appendChild(b);
+  });
+}
+
+function startStage(s){
+  stage=s;
+  const pool=[];
+  for(let i=1;i<=RANGES[s];i++) pool.push(i);
+  shuffle(pool);
+  hand=pool.slice(0,10).map((v,i)=>({v,pos:i}));
+  expr=[];
+  passes=0;
+  correct=0;
+  finished=false;
+  revealing=false;
+  revealSeq++;
+  target=makeTarget();
+  startTs=Date.now();
+  resetProblem();
+  clearInterval(timer);
+  timer=setInterval(tick,100);
+  tick();
+  $('overlay').classList.remove('show');
+  setMsg('ターゲットを作ってください');
+  renderOps();
+  render();
+}
+
+function addCard(pos){
+  if(blocked()) return;
+  const idx=hand.findIndex(c=>c.pos===pos);
+  if(idx<0) return;
+  const last=expr[expr.length-1];
+  if(last!==undefined && typeof last!=='string'){
+    setMsg('先に演算子を選んでください',true);
+    shakeMsg();
+    return;
+  }
+  expr.push(hand.splice(idx,1)[0]);
+  setMsg('');
+  render();
+}
+
+function addOp(op){
+  if(blocked()) return;
+  const last=expr[expr.length-1];
+  if(last===undefined || typeof last==='string'){
+    setMsg('先にカードを選んでください',true);
+    shakeMsg();
+    return;
+  }
+  expr.push(op);
+  setMsg('');
+  render();
+}
+
+function undo(){
+  if(blocked() || expr.length===0) return;
+  const x=expr.pop();
+  if(typeof x!=='string'){
+    hand.push(x);
+    hand.sort((a,b)=>a.pos-b.pos);
+  }
+  setMsg('');
+  render();
+}
+
+function clearAll(){
+  if(blocked()) return;
+  returnCards();
+  setMsg('');
+  render();
+}
+
+function pass(){
+  if(blocked()) return;
+  returnCards();
+  passes++;
+  target=makeTarget();
+  resetProblem();
+  setMsg('新しいターゲットです');
+  render();
+}
+
+function judge(){
+  if(blocked()) return;
+  if(expr.length===0){
+    setMsg('式を作ってください',true);
+    shakeMsg();
+    return;
+  }
+  if(typeof expr[expr.length-1]==='string'){
+    setMsg('式が途中です。カードを選んでください',true);
+    shakeMsg();
+    return;
+  }
+  const r=evaluate(expr);
+  if(!r.ok){
+    returnCards();
+    setMsg(r.msg+'（カードを手札に戻しました）',true);
+    shakeMsg();
+    wrongFx();
+    render();
+    return;
+  }
+  if(r.value!==target){
+    returnCards();
+    setMsg('計算結果は '+r.value+' です。ターゲットと一致しません（カードを手札に戻しました）',true);
+    shakeMsg();
+    wrongFx();
+    render();
+    return;
+  }
+  correct++;
+  fireworks();
+  pop('OK!','正解','ok');
+  expr=[];
+  if(hand.length===0){
+    finishStage();
+    return;
+  }
+  target=makeTarget();
+  resetProblem();
+  setMsg('正解です。次のターゲットです');
+  render();
+}
+
+function finishStage(){
+  finished=true;
+  clearInterval(timer);
+  tick();
+  $('ovTitle').textContent = stage<3 ? 'ステージ'+stage+' クリア！' : '全ステージクリア！';
+  $('ovText').textContent = 'クリアタイム '+$('time').textContent+' 秒 ／ 正解 '+correct+' ／ パス '+passes;
+  $('ovNext').textContent = stage<3 ? '次のステージへ' : '最初から';
+  $('ovNext').onclick = ()=> startStage(stage<3 ? stage+1 : 1);
+  pop('Clear!', stage<3 ? 'ステージ'+stage+' クリア' : '全ステージクリア', 'ok');
+  fireworks();
+  setTimeout(()=>{ if(finished) $('overlay').classList.add('show'); }, 1500);
+  render();
+}
+
+// 花火
+const fx=$('fx'), fc=fx.getContext('2d');
+let parts=[];
+function resizeFx(){ fx.width=innerWidth; fx.height=innerHeight; }
+addEventListener('resize', resizeFx); resizeFx();
+function burst(x,y){
+  const cols=['#ffe066','#ff7ab6','#b84fc0','#7ee8ff','#ffffff','#9dff8a','#ffb020'];
+  for(let i=0;i<80;i++){
+    const a=Math.random()*Math.PI*2, s=Math.random()*6+2;
+    parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,c:cols[Math.floor(Math.random()*cols.length)]});
+  }
+}
+function fireworks(){
+  burst(fx.width/2, fx.height*0.35);
+  let n=0;
+  const iv=setInterval(()=>{
+    burst(Math.random()*fx.width*0.8+fx.width*0.1, Math.random()*fx.height*0.5+fx.height*0.1);
+    if(++n>=4) clearInterval(iv);
+  },250);
+}
+function drawFx(){
+  fc.clearRect(0,0,fx.width,fx.height);
+  parts.forEach(p=>{
+    p.x+=p.vx; p.y+=p.vy; p.vy+=0.12; p.vx*=0.985; p.life-=0.014;
+    fc.globalAlpha=Math.max(p.life,0);
+    fc.fillStyle=p.c;
+    fc.beginPath(); fc.arc(p.x,p.y,3,0,Math.PI*2); fc.fill();
+  });
+  fc.globalAlpha=1;
+  parts=parts.filter(p=>p.life>0);
+  requestAnimationFrame(drawFx);
+}
+requestAnimationFrame(drawFx);
+
+document.querySelectorAll('.stagebtn').forEach(b=>b.onclick=()=>startStage(+b.dataset.stage));
+$('judge').onclick=judge;
+$('undo').onclick=undo;
+$('clear').onclick=clearAll;
+$('pass').onclick=pass;
+$('restart').onclick=()=>startStage(stage);
+
+startStage(1);
+</script>
+</body>
+</html>
